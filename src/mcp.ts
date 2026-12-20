@@ -67,7 +67,7 @@ const structuredLocationSchema = z.object({
 const structuredLocationInputSchema = z.object({
   title: z.string().min(1).max(500).optional(),
   address: z.string().min(1).max(2000).optional(),
-  latitude: z.number().min(-90).max(90).describe("Verified WGS84 latitude. Together with longitude, this enables Apple Calendar's map preview."),
+  latitude: z.number().min(-90).max(90).describe("Verified WGS84 latitude. Pair with longitude for Apple Calendar's map preview."),
   longitude: z.number().min(-180).max(180).describe("Verified WGS84 longitude. Resolve coordinates from a reliable location source; never infer or invent them."),
   radius: z.number().min(0).max(1_000_000).optional().describe("Location radius in meters."),
 }).strict();
@@ -153,7 +153,7 @@ const eventDraftFields = {
   reminders: z.array(reminderInputSchema).max(10).default([]).describe("Display alerts relative to the event start. Delivery follows the user's Calendar notification settings."),
   recurrence: recurrenceSchema.default([]).describe("Complete RFC 5545 RRULE, RDATE, or EXDATE lines, such as RRULE:FREQ=WEEKLY;BYDAY=MO."),
   location: z.string().max(1000).optional().describe("Human-readable Apple Calendar location."),
-  structuredLocation: structuredLocationInputSchema.optional().describe("Apple structured location. Verified latitude and longitude enable Calendar's map preview. Resolve coordinates from a reliable source; never guess them. If coordinates are unavailable, use the plain location field instead. When location is omitted, the address or title also becomes the plain location."),
+  structuredLocation: structuredLocationInputSchema.optional().describe("Verify coordinates for a Calendar map preview and never guess them. Use the title, address and coordinates from one verified Apple Maps result. If coordinates are unavailable, use the plain location field instead. Omit location to use title and address on separate lines, or whichever is available."),
   description: z.string().max(20_000).optional().describe("Apple Calendar Notes field."),
   url: z.url().optional().describe("Apple Calendar URL field; unrelated to attachments."),
 };
@@ -170,7 +170,7 @@ const eventPatchSchema = z.object({
   reminders: z.array(reminderInputSchema).max(10).nullable().optional().describe("Complete replacement list of display alerts; null removes all alerts. Delivery follows the user's Calendar notification settings."),
   recurrence: recurrenceSchema.nullable().optional().describe("Complete replacement list; null removes recurrence."),
   location: z.string().max(1000).nullable().optional().describe("Human-readable location; null clears it. Changing it alone preserves structuredLocation, so clear or replace structuredLocation when the physical place changes."),
-  structuredLocation: structuredLocationInputSchema.nullable().optional().describe("Set Apple structured location metadata, or null to remove it without changing the plain location. Verified coordinates enable Calendar's map preview; never guess coordinates. If only an address is known, use location instead."),
+  structuredLocation: structuredLocationInputSchema.nullable().optional().describe("Set Apple structured location metadata, or null to remove it without changing the plain location. Use one verified Apple Maps result. Omit location to derive it from the new title and address on separate lines. If only an address is known, use location instead."),
   description: z.string().max(20_000).nullable().optional().describe("Apple Calendar Notes field; null clears it."),
   url: z.url().nullable().optional().describe("Apple Calendar URL field; null clears it."),
 }).strict().refine((patch) => Object.values(patch).some((value) => value !== undefined), "Provide at least one event field to update.");

@@ -517,7 +517,7 @@ END:VCALENDAR`;
     const event = parseIcsEvents(built.data, { ...context, defaultTimeZone: "America/New_York" })[0];
 
     expect(event).toMatchObject({
-      location: "3400 Civic Center Blvd, Philadelphia, PA 19104",
+      location: "Perelman Center for Advanced Medicine\n3400 Civic Center Blvd, Philadelphia, PA 19104",
       structuredLocation: {
         title: "Perelman Center for Advanced Medicine",
         address: "3400 Civic Center Blvd, Philadelphia, PA 19104",
@@ -533,7 +533,37 @@ END:VCALENDAR`;
     expect(renamed).toContain("X-APPLE-STRUCTURED-LOCATION;");
     const cleared = patchEventCalendar(renamed, { structuredLocation: null }, "owner@example.com");
     expect(cleared).not.toContain("X-APPLE-STRUCTURED-LOCATION;");
-    expect(cleared).toContain("LOCATION:3400 Civic Center Blvd\\, Philadelphia\\, PA 19104");
+    expect(cleared.replace(/\r\n /g, "")).toContain("LOCATION:Perelman Center for Advanced Medicine\\n3400 Civic Center Blvd\\, Philadelphia\\, PA 19104");
+  });
+
+  it("derives replacement text unless the caller overrides or clears it", () => {
+    const place = { title: "Hall", address: "1 Main St", latitude: 1, longitude: 2 };
+    const owner = "owner@example.com";
+
+    const { data } = buildEventCalendar({
+      title: "Show", start: "2026-08-27T14:30:00Z", end: "2026-08-27T16:15:00Z",
+      location: "Entrance", structuredLocation: place,
+    }, owner);
+
+    expect(data).toContain("LOCATION:Entrance");
+    expect(patchEventCalendar(data, { structuredLocation: place }, owner)).toContain("LOCATION:Hall\\n1 Main St");
+    expect(patchEventCalendar(data, { location: "Door", structuredLocation: place }, owner)).toContain("LOCATION:Door");
+    expect(patchEventCalendar(data, { location: null, structuredLocation: place }, owner)).not.toMatch(/^LOCATION:/m);
+  });
+
+  it("preserves native location parameters on Notes edits", () => {
+    // Scrubbed iPhone OS 26.4.2 export from ical4j 7dbd291, apple-iphone-os-26-structured-location.ics.
+    const native = "X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-APPLE-MAPKIT-HANDLE=REDACTED;X-APPLE-REFERENCEFRAME=1;X-TITLE=Hall;X-APPLE-RADIUS=70.5:geo:48.3,14.2";
+
+    const source = [
+      "BEGIN:VCALENDAR", "VERSION:2.0", "BEGIN:VEVENT", "UID:test", "DTSTART:20260827T143000Z",
+      "DTEND:20260827T161500Z", "LOCATION:Hall", native, "END:VEVENT", "END:VCALENDAR", "",
+    ].join("\r\n");
+
+    const updated = patchEventCalendar(source, { description: "Room A" }, "owner@example.com").replace(/\r\n /g, "");
+    expect(updated).toContain("LOCATION:Hall");
+    expect(updated).toContain("X-APPLE-MAPKIT-HANDLE=REDACTED;X-APPLE-REFERENCEFRAME=1;X-TITLE=Hall;X-APPLE-RADIUS=70.5");
+    expect(updated).toContain(":geo:48.3,14.2");
   });
 
   it("updates only the authenticated attendee when responding", () => {

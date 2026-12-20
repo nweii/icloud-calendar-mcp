@@ -634,6 +634,14 @@ function setOptionalText(component: ICAL.Component, name: string, value: string 
   else component.updatePropertyWithValue(name, value);
 }
 
+function locationText(location: string | null | undefined, place?: StructuredLocation | null): string | null | undefined {
+  if (location !== undefined || !place) return location;
+
+  if (place.title && place.address && place.title !== place.address) return `${place.title}\n${place.address}`;
+
+  return place.address ?? place.title;
+}
+
 function setStructuredLocation(component: ICAL.Component, value: StructuredLocation | null | undefined): void {
   if (value === undefined) return;
   component.removeAllProperties("x-apple-structured-location");
@@ -724,7 +732,7 @@ export function buildEventCalendar(draft: EventDraft, selfEmail: string, options
   updateTimestamps(component, now);
   component.addPropertyWithValue("transp", draft.availability === "free" ? "TRANSPARENT" : "OPAQUE");
   component.addPropertyWithValue("status", (draft.status ?? "confirmed").toUpperCase());
-  setOptionalText(component, "location", draft.location ?? draft.structuredLocation?.address ?? draft.structuredLocation?.title);
+  setOptionalText(component, "location", locationText(draft.location, draft.structuredLocation));
   setStructuredLocation(component, draft.structuredLocation);
   setOptionalText(component, "description", draft.description);
   setOptionalText(component, "url", draft.url);
@@ -773,11 +781,7 @@ function patchEventComponent(root: ICAL.Component, component: ICAL.Component, pa
     event.endDate = range.end;
   }
 
-  const location = patch.location === undefined && patch.structuredLocation
-    ? patch.structuredLocation.address ?? patch.structuredLocation.title
-    : patch.location;
-
-  setOptionalText(component, "location", location);
+  setOptionalText(component, "location", locationText(patch.location, patch.structuredLocation));
   setStructuredLocation(component, patch.structuredLocation);
   setOptionalText(component, "description", patch.description);
   setOptionalText(component, "url", patch.url);
