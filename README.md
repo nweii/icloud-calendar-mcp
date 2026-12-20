@@ -131,7 +131,7 @@ Update, delete, and invitation-response tools require the latest ETag. Recurring
 
 Timed inputs use RFC 3339 timestamps with `Z` or an explicit offset. Clients can omit `timeZone`; creation uses the calendar's published IANA time zone, then `CALENDAR_TIME_ZONE`. Timed outputs include UTC and local values.
 
-`location` is the visible Calendar field. `structuredLocation` can add a title, address, latitude, longitude, and radius. Verified coordinates enable Apple Calendar's map preview. Do not guess coordinates.
+`location` is the visible Calendar field. `structuredLocation` can add a title, address, latitude, longitude, and radius. Use the title, address and coordinates from one verified Apple Maps result. On create or replacement of the structured location, omitting `location` uses the title and address on separate lines, or whichever is available. An explicit location takes precedence. Keep room details in Notes. Without verified coordinates, use plain text only. Check Calendar itself to confirm a map appears.
 
 `description` maps to Calendar Notes. `url` maps to the event URL field. The MCP preserves unsupported attachments and alarm types during unrelated changes, but it does not upload, download, or modify attachments. It does not import raw ICS.
 

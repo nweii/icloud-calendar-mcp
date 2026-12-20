@@ -41,6 +41,39 @@ beforeEach(() => {
   dav.deleteCalendarObject.mockResolvedValue(new Response(null, { status: 204 }));
 });
 
+it("creates and reads a booking through MCP with the two-line Apple place and Notes", async () => {
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+  const server = createCalendarServer({ ICLOUD_USERNAME: credentials.username, ICLOUD_APP_PASSWORD: credentials.password, CALENDAR_TIME_ZONE: "UTC" }, ["calendar:read", "calendar:write"]);
+  const client = new Client({ name: "booking-test", version: "1" });
+  // Scrubbed modeled fields from an Apple-suggested place, independent of the serializer.
+  const structuredLocation = { title: "Hall", address: "1 Main St, Town", latitude: 48.3, longitude: 14.2 };
+  const description = "Screen 2\nReservation TEST-123";
+
+  dav.createCalendarObject.mockImplementation(async ({ iCalString, filename }) => {
+    const lines = iCalString.replace(/\r\n /g, "").split("\r\n");
+    expect(lines).toContain("LOCATION:Hall\\n1 Main St\\, Town");
+    expect(lines).toContain('X-APPLE-STRUCTURED-LOCATION;X-ADDRESS="1 Main St, Town";X-TITLE=Hall;VALUE=URI:geo:48.3,14.2');
+    dav.fetchCalendarObjects.mockResolvedValue([{ ...object(), url: calendarUrl + filename, data: iCalString }]);
+
+    return new Response(null, { status: 201 });
+  });
+
+  await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
+
+  try {
+    const created = await client.callTool({ name: "calendar_create_event", arguments: { calendarId, ...draft, description, structuredLocation } });
+
+    expect(created.isError).toBeFalsy();
+    const { filename } = dav.createCalendarObject.mock.calls[0]![0];
+    const read = await client.callTool({ name: "calendar_get_event", arguments: { calendarId, eventId: encodeDavId(calendarUrl + filename) } });
+
+    expect(read.structuredContent).toMatchObject({ event: { description, location: "Hall\n1 Main St, Town", structuredLocation } });
+  } finally {
+    await client.close();
+    await server.close();
+  }
+});
+
 describe("mutation recovery", () => {
   it("returns the exact generated resource after a create transport failure without retrying", async () => {
     dav.createCalendarObject.mockRejectedValue(new Error("secret upstream payload"));
