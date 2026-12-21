@@ -46,4 +46,8 @@ describe("CalDAV security boundary", () => {
   it("redacts authorization values", () => {
     expect(publicError(new Error("upstream Basic dXNlcjpwYXNz failed"))).toBe("upstream Basic [REDACTED] failed");
   });
+
+  it("drops the unprintable raw object tsdav appends to a failed collection query", () => {
+    expect(publicError(new Error("Collection query failed: 404 Not Found. Raw response: [object Object]"))).toBe("Collection query failed: 404 Not Found.");
+  });
 });

@@ -63,5 +63,7 @@ export function publicError(error: unknown): string {
 
   return message
     .replace(/Basic\s+[A-Za-z0-9+/=]+/gi, "Basic [REDACTED]")
-    .replace(/([?&](?:password|token|code)=)[^&\s]+/gi, "$1[REDACTED]");
+    .replace(/([?&](?:password|token|code)=)[^&\s]+/gi, "$1[REDACTED]")
+    // tsdav interpolates a parsed multistatus object into its collection-query error.
+    .replace(/\s*Raw response: \[object Object\]/g, "");
 }
