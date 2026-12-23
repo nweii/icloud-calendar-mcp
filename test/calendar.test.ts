@@ -1,8 +1,8 @@
-// Verifies canonical CalDAV reads for expanded results without contacting iCloud.
+// Verifies canonical CalDAV reads for expanded results, and which calendars count as event calendars, without contacting iCloud.
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createDAVClient } from "tsdav";
-import { listEvents } from "../src/calendar";
+import { holdsEvents, listEvents } from "../src/calendar";
 import { buildEventCalendar } from "../src/ical";
 import { encodeDavId } from "../src/security";
 
@@ -56,5 +56,23 @@ describe("expanded calendar reads", () => {
     // SAFETY: this read-only fixture implements the two DAV methods exercised by listEvents.
     vi.mocked(createDAVClient, { partial: true }).mockResolvedValue({ fetchCalendars: vi.fn().mockResolvedValue([calendar]), fetchCalendarObjects });
     await expect(listEvents(credentials, encodeDavId(calendar.url), "2026-10-20T00:00:00-04:00", "2026-10-21T00:00:00-04:00", 20)).rejects.toThrow("canonical event");
+  });
+});
+
+describe("holdsEvents", () => {
+  it("treats a missing component set as an event calendar", () => {
+    expect(holdsEvents({})).toBe(true);
+  });
+
+  it("treats an empty component set as an event calendar", () => {
+    expect(holdsEvents({ components: [] })).toBe(true);
+  });
+
+  it("accepts a calendar that declares VEVENT", () => {
+    expect(holdsEvents({ components: ["VEVENT"] })).toBe(true);
+  });
+
+  it("rejects a calendar that declares only VTODO", () => {
+    expect(holdsEvents({ components: ["VTODO"] })).toBe(false);
   });
 });
